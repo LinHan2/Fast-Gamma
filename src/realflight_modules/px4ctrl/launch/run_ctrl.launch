@@ -1,0 +1,43 @@
+<launch>
+
+	<node pkg="px4ctrl" type="px4ctrl_node" name="px4ctrl" output="screen">
+        	<!-- <remap from="~odom" to="/vicon_imu_ekf_odom" /> -->
+			
+			<remap from="~odom" to="/vins_fusion/imu_propagate" />
+
+		<remap from="~cmd" to="/position_cmd" />
+
+        <rosparam command="load" file="$(find px4ctrl)/config/ctrl_param_fpv.yaml" />
+	</node>
+
+	<arg name="record_bag" default="true" />
+	<arg name="bag_file" default="$(env HOME)/drone_logs/flight_data" />
+	
+	<group if="$(arg record_bag)">
+		<node pkg="rosbag" type="record" name="drone_state_recorder" 
+			  args="--tcpnodelay -O $(arg bag_file) 
+			        /desired_state
+			        /mavros/local_position/odom 
+			        /mavros/local_position/pose 
+			        /mavros/local_position/velocity_local 
+			        /mavros/local_position/accel 
+			        /mavros/imu/data 
+			        /mavros/imu/data_raw 
+			        /mavros/battery 
+			        /mavros/state 
+			        /mavros/extended_state 
+			        /mavros/setpoint_raw/attitude 
+			        /mavros/setpoint_position/local 
+			        /position_cmd 
+			        /mavros/rc/in 
+			        /mavros/rc/out 
+			        /traj_start_trigger 
+			        /px4ctrl/takeoff_land 
+					/vins_fusion/imu_propagate
+					/vins_fusion/odometry
+
+					"
+			  output="screen" />
+	</group>
+ 
+</launch>

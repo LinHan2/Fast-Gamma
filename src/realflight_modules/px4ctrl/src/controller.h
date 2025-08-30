@@ -1,0 +1,84 @@
+/*************************************************************/
+/* Acknowledgement: github.com/uzh-rpg/rpg_quadrotor_control */
+/*************************************************************/
+
+#ifndef __CONTROLLER_H
+#define __CONTROLLER_H
+
+#include <mavros_msgs/AttitudeTarget.h>
+#include <quadrotor_msgs/Px4ctrlDebug.h>
+#include <queue>
+
+#include "input.h"
+#include <Eigen/Dense>
+
+struct Desired_State_t
+{
+    Eigen::Vector3d p;        // 期望位置 [x, y, z] (m)
+    Eigen::Vector3d v;        // 期望速度 [vx, vy, vz] (m/s)
+    Eigen::Vector3d a;        // 期望加速度 [ax, ay, az] (m/s²)
+    Eigen::Vector3d j;        // 期望急动度(Jerk) [jx, jy, jz] (m/s³)
+    Eigen::Quaterniond q;     // 期望姿态(四元数)
+    double yaw;               // 期望偏航角 (rad)
+    double yaw_rate;          // 期望偏航角速度 (rad/s)
+
+	Desired_State_t(){};
+
+	Desired_State_t(Odom_Data_t &odom)
+		: p(odom.p),
+		  v(Eigen::Vector3d::Zero()),
+		  a(Eigen::Vector3d::Zero()),
+		  j(Eigen::Vector3d::Zero()),
+		  q(odom.q),
+		  yaw(uav_utils::get_yaw_from_quaternion(odom.q)),
+		  yaw_rate(0){};
+};
+
+struct Controller_Output_t
+{
+
+	// Orientation of the body frame with respect to the world frame
+	Eigen::Quaterniond q;
+
+	// Body rates in body frame
+	Eigen::Vector3d bodyrates; // [rad/s]
+
+	// Collective mass normalized thrust
+	double thrust;
+
+	//Eigen::Vector3d des_v_real;
+};
+
+
+class LinearControl
+{
+public:
+  LinearControl(Parameter_t &);//构造函数，给private类传参
+  quadrotor_msgs::Px4ctrlDebug calculateControl(
+	  const Desired_State_t &des,//期望状态
+      const Odom_Data_t &odom,
+      const Imu_Data_t &imu, 
+      Controller_Output_t &u);
+  bool estimateThrustModel(const Eigen::Vector3d &est_v,//推力模型
+      const Parameter_t &param);
+  void resetThrustMapping(void);
+
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
+private:
+  Parameter_t param_;
+  quadrotor_msgs::Px4ctrlDebug debug_msg_;
+  std::queue<std::pair<ros::Time, double>> timed_thrust_;//推力时间序列，<时间, 推力>
+  static constexpr double kMinNormalizedCollectiveThrust_ = 3.0;
+
+  // Thrust-accel mapping params
+  const double rho2_ = 0.998; // do not change
+  double thr2acc_;//推力到加速度转换系数
+  double P_;
+
+  double computeDesiredCollectiveThrustSignal(const Eigen::Vector3d &des_acc);//计算期望推力
+  double fromQuaternion2yaw(Eigen::Quaterniond q);//四元数转偏航角
+};
+
+
+#endif
